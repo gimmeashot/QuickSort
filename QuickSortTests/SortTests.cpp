@@ -7,7 +7,6 @@
 #include <string>
 #include <vector>
 
-#include "Array.h"
 #include "Sort.h"
 
 namespace {
@@ -23,16 +22,16 @@ std::vector<int> randomInts(int n, int maxValue, unsigned seed) {
     return v;
 }
 
-// Сортирует копию нашей функцией и сверяет с std::sort
+// сортирует копию нашей функцией и сверяет с std::sort
 template <typename T, typename Compare>
 void expectSortedLikeStd(std::vector<T> v, Compare comp) {
     std::vector<T> expected = v;
     std::sort(expected.begin(), expected.end(), comp);
-    algo::sort(v.data(), v.data() + v.size(), comp);
+    sort(v.data(), v.data() + v.size(), comp);
     EXPECT_EQ(expected, v);
 }
 
-// Тип без копирования: проверяет, что сортировка использует только перемещения
+// тип без копирования: проверяет, что сортировка использует только перемещения
 struct MoveOnly {
     explicit MoveOnly(int v) : value(std::make_unique<int>(v)) {}
     MoveOnly(MoveOnly&&) = default;
@@ -42,7 +41,7 @@ struct MoveOnly {
     std::unique_ptr<int> value;
 };
 
-// Считает копирования
+// считает копирования
 struct Counted {
     int value = 0;
     static int copies;
@@ -64,21 +63,21 @@ struct Person {
     bool operator==(const Person& o) const { return name == o.name && age == o.age; }
 };
 
-}  // namespace
+}
 
-// ---------- граничные случаи ----------
 
 TEST(SortTest, EmptyRange) {
     int a[1] = {42};
-    algo::sort(a, a, kLess);
+    sort(a, a, kLess);
     EXPECT_EQ(42, a[0]);
     int* null = nullptr;
-    algo::sort(null, null, kLess);  // пустой интервал без памяти
+    // пустой интервал без памяти
+    sort(null, null, kLess);
 }
 
 TEST(SortTest, SingleElement) {
     int a[] = {5};
-    algo::sort(a, a + 1, kLess);
+    sort(a, a + 1, kLess);
     EXPECT_EQ(5, a[0]);
 }
 
@@ -95,7 +94,7 @@ TEST(SortTest, AllPermutationsOfEight) {
     std::vector<int> p = {1, 2, 3, 4, 5, 6, 7, 8};
     do {
         std::vector<int> v = p;
-        algo::sort(v.data(), v.data() + v.size(), kLess);
+        sort(v.data(), v.data() + v.size(), kLess);
         ASSERT_TRUE(std::is_sorted(v.begin(), v.end()));
     } while (std::next_permutation(p.begin(), p.end()));
 }
@@ -103,11 +102,11 @@ TEST(SortTest, AllPermutationsOfEight) {
 TEST(SortTest, ExampleFromTask) {
     int a[100];
     for (int i = 0; i < 100; ++i) a[i] = (i * 37) % 100;
-    algo::sort(a, a + 100, [](int a, int b) { return a < b; });
+    sort(a, a + 100, [](int a, int b) { return a < b; });
     for (int i = 0; i < 100; ++i) EXPECT_EQ(i, a[i]);
 }
 
-// Вызов дословно как в задании — неквалифицированный sort с требуемой сигнатурой
+// вызов дословно как в задании — неквалифицированный sort с требуемой сигнатурой
 TEST(SortTest, ExampleFromTaskVerbatim) {
     int a[100];
     for (int i = 0; i < 100; ++i) a[i] = 99 - i;
@@ -115,7 +114,7 @@ TEST(SortTest, ExampleFromTaskVerbatim) {
     for (int i = 0; i < 100; ++i) EXPECT_EQ(i, a[i]);
 }
 
-// Неквалифицированный вызов для std::string* не конфликтует со std::sort (ADL)
+// неквалифицированный вызов для std::string* не конфликтует со std::sort (ADL)
 TEST(SortTest, UnqualifiedCallWithStdTypes) {
     std::string s[] = {"c", "a", "b"};
     sort(s, s + 3, [](const std::string& a, const std::string& b) { return a < b; });
@@ -126,12 +125,26 @@ TEST(SortTest, UnqualifiedCallWithStdTypes) {
 
 TEST(SortTest, SortsOnlyGivenSubrange) {
     int a[] = {9, 8, 7, 6, 5, 4, 3, 2, 1, 0};
-    algo::sort(a + 2, a + 8, kLess);
+    sort(a + 2, a + 8, kLess);
     int expected[] = {9, 8, 2, 3, 4, 5, 6, 7, 1, 0};
     for (int i = 0; i < 10; ++i) EXPECT_EQ(expected[i], a[i]);
 }
 
-// Размеры вокруг порога вставок, чтобы задеть обе ветки
+TEST(SortTest, SortsLargeSubrangeAndPreservesBothEnds) {
+    std::vector<int> numbers;
+    for (int value = 50; value >= 1; --value) {
+        numbers.push_back(value);
+    }
+
+    // пять элементов с каждого края остаются в исходном порядке
+    auto expected = numbers;
+    std::sort(expected.begin() + 5, expected.end() - 5);
+
+    sort(numbers.data() + 5, numbers.data() + 45, kLess);
+    EXPECT_EQ(expected, numbers);
+}
+
+// размеры вокруг порога вставок, чтобы задеть обе ветки
 TEST(SortTest, SizesAroundThreshold) {
     const int t = static_cast<int>(algo::kInsertionSortThreshold);
     for (int n = 0; n <= 3 * t + 3; ++n) {
@@ -139,7 +152,6 @@ TEST(SortTest, SizesAroundThreshold) {
     }
 }
 
-// ---------- характерные входные данные ----------
 
 TEST(SortTest, AlreadySorted) {
     std::vector<int> v(10000);
@@ -181,11 +193,10 @@ TEST(SortTest, NegativeAndExtremeValues) {
 TEST(SortTest, IsPermutationOfInput) {
     std::vector<int> v = randomInts(5000, 100, 9);
     std::vector<int> original = v;
-    algo::sort(v.data(), v.data() + v.size(), kLess);
+    sort(v.data(), v.data() + v.size(), kLess);
     EXPECT_TRUE(std::is_permutation(v.begin(), v.end(), original.begin()));
 }
 
-// ---------- предикаты разных видов ----------
 
 TEST(SortTest, DescendingLambda) {
     expectSortedLikeStd(randomInts(1000, 1000, 2), kGreater);
@@ -204,7 +215,7 @@ TEST(SortTest, FunctionalObject) {
 TEST(SortTest, StatefulComparatorIsUsed) {
     int calls = 0;
     std::vector<int> v = randomInts(1000, 1000, 5);
-    algo::sort(v.data(), v.data() + v.size(), [&calls](int a, int b) {
+    sort(v.data(), v.data() + v.size(), [&calls](int a, int b) {
         ++calls;
         return a < b;
     });
@@ -212,7 +223,6 @@ TEST(SortTest, StatefulComparatorIsUsed) {
     EXPECT_GT(calls, 0);
 }
 
-// ---------- нетривиальные типы ----------
 
 TEST(SortTest, Doubles) {
     expectSortedLikeStd(std::vector<double>{3.5, -1.25, 0.0, 2.0, -7.75, 3.5, 1e10, -1e-10},
@@ -232,7 +242,7 @@ TEST(SortTest, Strings) {
 
 TEST(SortTest, StringsByLength) {
     std::vector<std::string> v = {"ccc", "a", "bb", "", "dddd", "e", "ff"};
-    algo::sort(v.data(), v.data() + v.size(),
+    sort(v.data(), v.data() + v.size(),
                [](const std::string& a, const std::string& b) { return a.size() < b.size(); });
     for (std::size_t i = 1; i < v.size(); ++i) EXPECT_LE(v[i - 1].size(), v[i].size());
 }
@@ -252,11 +262,12 @@ TEST(SortTest, MoveOnlyType) {
     std::vector<MoveOnly> v;
     std::vector<int> values = randomInts(2000, 500, 8);
     for (int x : values) v.emplace_back(x);
-    algo::sort(v.data(), v.data() + v.size(),
+    sort(v.data(), v.data() + v.size(),
                [](const MoveOnly& a, const MoveOnly& b) { return *a.value < *b.value; });
     std::sort(values.begin(), values.end());
     for (std::size_t i = 0; i < v.size(); ++i) {
-        ASSERT_NE(nullptr, v[i].value);  // ничего не потерялось при перемещениях
+        // ничего не потерялось при перемещениях
+        ASSERT_NE(nullptr, v[i].value);
         EXPECT_EQ(values[i], *v[i].value);
     }
 }
@@ -265,7 +276,7 @@ TEST(SortTest, NoCopiesAreMade) {
     std::vector<Counted> v;
     for (int x : randomInts(2000, 1000, 10)) v.emplace_back(x);
     Counted::copies = 0;
-    algo::sort(v.data(), v.data() + v.size(),
+    sort(v.data(), v.data() + v.size(),
                [](const Counted& a, const Counted& b) { return a.value < b.value; });
     EXPECT_EQ(0, Counted::copies);
     EXPECT_TRUE(std::is_sorted(v.begin(), v.end(),
@@ -276,11 +287,10 @@ TEST(SortTest, PointersToObjects) {
     int storage[] = {50, 10, 40, 20, 30};
     std::vector<int*> v;
     for (int& x : storage) v.push_back(&x);
-    algo::sort(v.data(), v.data() + v.size(), [](const int* a, const int* b) { return *a < *b; });
+    sort(v.data(), v.data() + v.size(), [](const int* a, const int* b) { return *a < *b; });
     for (int i = 0; i < 5; ++i) EXPECT_EQ((i + 1) * 10, *v[i]);
 }
 
-// ---------- отдельные шаги ----------
 
 TEST(InsertionSortTest, SortsSmallAndLarge) {
     for (int n : {0, 1, 2, 5, 100, 1000}) {
@@ -301,55 +311,4 @@ TEST(SortTest, AnyThresholdGivesSameResult) {
         algo::sortWithThreshold(v.data(), v.data() + v.size(), kLess, t);
         EXPECT_EQ(expected, v) << "threshold = " << t;
     }
-}
-
-// ---------- (*) динамический массив из работы 2 ----------
-
-TEST(ArraySortTest, SortsDynamicArray) {
-    Array<int> a;
-    std::vector<int> values = randomInts(1000, 1000, 12);
-    for (int x : values) a.insert(x);
-    algo::sort(a.begin(), a.end(), kLess);
-    std::sort(values.begin(), values.end());
-    ASSERT_EQ(static_cast<int>(values.size()), a.size());
-    for (int i = 0; i < a.size(); ++i) EXPECT_EQ(values[i], a[i]);
-}
-
-TEST(ArraySortTest, SortsDynamicArrayOfStrings) {
-    Array<std::string> a;
-    for (const char* s : {"pear", "apple", "fig", "kiwi", "banana", "apple", "cherry"}) a.insert(s);
-    algo::sort(a.begin(), a.end(), [](const std::string& x, const std::string& y) { return x < y; });
-    const char* expected[] = {"apple", "apple", "banana", "cherry", "fig", "kiwi", "pear"};
-    for (int i = 0; i < a.size(); ++i) EXPECT_EQ(expected[i], a[i]);
-}
-
-TEST(ArraySortTest, ReverseIteratorSortsDescending) {
-    Array<int> a;
-    for (int x : {3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5, 8, 9, 7, 9, 3, 2, 3, 8, 4}) a.insert(x);
-    // Сортировка по возрастанию в обратном порядке обхода = по убыванию в прямом
-    algo::sort(a.reverseIterator(), a.reverseIterator() + a.size(), kLess);
-    for (int i = 1; i < a.size(); ++i) EXPECT_GE(a[i - 1], a[i]);
-}
-
-TEST(ArraySortTest, EmptyAndSingle) {
-    Array<int> empty;
-    algo::sort(empty.begin(), empty.end(), kLess);
-    EXPECT_EQ(0, empty.size());
-    Array<int> one;
-    one.insert(1);
-    algo::sort(one.begin(), one.end(), kLess);
-    EXPECT_EQ(1, one[0]);
-}
-
-TEST(ArraySortTest, IteratorArithmetic) {
-    Array<int> a;
-    for (int i = 0; i < 10; ++i) a.insert(i);
-    auto it = a.begin() + 3;
-    EXPECT_EQ(3, *it);
-    EXPECT_EQ(7, a.end() - it);
-    EXPECT_TRUE(it < a.end());
-    --it;
-    EXPECT_EQ(2, *it);
-    EXPECT_EQ(5, *(it + 3));
-    EXPECT_EQ(0, *(it - 2));
 }

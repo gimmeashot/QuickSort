@@ -1,11 +1,3 @@
-// Обобщённая быстрая сортировка с оптимизациями:
-//  - опорный элемент — медиана первого, среднего и последнего элементов;
-//  - рекурсия только в меньшую часть, большая обрабатывается в цикле (глубина стека O(log n));
-//  - короткие интервалы досортировываются вставками;
-//  - элементы перемещаются через move-семантику (std::move).
-//
-// Работает с любым итератором произвольного доступа (*, ++, --, it + n, it - it, ==, !=, <),
-// в том числе с T* и с Array<T>::Iterator из работы 2.
 #pragma once
 #include <cstddef>
 #include <utility>
@@ -18,8 +10,8 @@ constexpr std::ptrdiff_t kInsertionSortThreshold = 32;
 namespace detail {
 
 // обмен через move, без самоприсваивания
-template <typename Iterator>
-void swapValues(Iterator a, Iterator b) {
+template <typename T>
+void swapValues(T* a, T* b) {
     if (a != b) {
         auto temp = std::move(*a);
         *a = std::move(*b);
@@ -27,15 +19,14 @@ void swapValues(Iterator a, Iterator b) {
     }
 }
 
-template <typename Iterator, typename Compare>
-void insertionSort(Iterator first, Iterator last, Compare& comp) {
+template <typename T, typename Compare>
+void insertionSort(T* first, T* last, Compare& comp) {
     if (first == last) return;
-    for (Iterator i = first + 1; i != last; ++i) {
+    for (T* i = first + 1; i != last; ++i) {
         auto value = std::move(*i);
-        Iterator hole = i;
+        T* hole = i;
         while (hole != first) {
-            Iterator prev = hole;
-            --prev;
+            T* prev = hole - 1;
             if (!comp(value, *prev)) break;
             *hole = std::move(*prev);
             hole = prev;
@@ -45,8 +36,8 @@ void insertionSort(Iterator first, Iterator last, Compare& comp) {
 }
 
 // упорядочивает *a, *b, *c
-template <typename Iterator, typename Compare>
-void sort3(Iterator a, Iterator b, Iterator c, Compare& comp) {
+template <typename T, typename Compare>
+void sort3(T* a, T* b, T* c, Compare& comp) {
     if (comp(*b, *a)) detail::swapValues(a, b);
     if (comp(*c, *b)) {
         detail::swapValues(b, c);
@@ -55,72 +46,70 @@ void sort3(Iterator a, Iterator b, Iterator c, Compare& comp) {
 }
 
 // разбиение Хоара, длина интервала >= 3; возвращает итоговую позицию опорного
-template <typename Iterator, typename Compare>
-Iterator partition(Iterator first, Iterator last, Compare& comp) {
-    Iterator back = last;
-    --back;
-    Iterator mid = first + (last - first) / 2;
+template <typename T, typename Compare>
+T* partition(T* first, T* last, Compare& comp) {
+    T* back = last - 1;
+    T* mid = first + (last - first) / 2;
 
-    // медиана уходит в начало, *back и сам опорный служат барьерами для сканирования
+    // ставим медиану трёх в начало диапазона
     detail::sort3(first, mid, back, comp);
     detail::swapValues(first, mid);
-    const Iterator pivot = first;
+    T* const pivot = first;
 
-    Iterator i = first + 1;
-    Iterator j = back;
+    T* left = first + 1;
+    T* right = back;
     while (true) {
-        while (comp(*i, *pivot)) ++i;
-        while (comp(*pivot, *j)) --j;
-        if (!(i < j)) break;
-        detail::swapValues(i, j);  // равные опорному тоже меняются — баланс на дубликатах
-        ++i;
-        --j;
+        // left остановится не позже последнего элемента: тот не предшествует опорному
+        while (comp(*left, *pivot)) ++left;
+        // right остановится не позже первого элемента: там находится сам опорный
+        while (comp(*pivot, *right)) --right;
+        if (left >= right) break;
+        // равные опорному тоже меняются — баланс на дубликатах
+        detail::swapValues(left, right);
+        ++left;
+        --right;
     }
-    detail::swapValues(pivot, j);
-    return j;
+    detail::swapValues(pivot, right);
+    return right;
 }
 
-template <typename Iterator, typename Compare>
-void quickSort(Iterator first, Iterator last, Compare& comp, std::ptrdiff_t threshold) {
-    if (threshold < 2) threshold = 2;  // partition требует хотя бы 3 элемента
+template <typename T, typename Compare>
+void quickSort(T* first, T* last, Compare& comp, std::ptrdiff_t threshold) {
+    if (first == last) return;
+    // partition требует хотя бы 3 элемента
+    if (threshold < 2) threshold = 2;
     while (last - first > threshold) {
-        Iterator p = detail::partition(first, last, comp);
-        Iterator afterP = p + 1;
+        T* pivot = detail::partition(first, last, comp);
+        T* rightBegin = pivot + 1;
         // меньшая часть — рекурсивно, большая — следующей итерацией
-        if (p - first < last - afterP) {
-            detail::quickSort(first, p, comp, threshold);
-            first = afterP;
+        if (pivot - first < last - rightBegin) {
+            detail::quickSort(first, pivot, comp, threshold);
+            first = rightBegin;
         } else {
-            detail::quickSort(afterP, last, comp, threshold);
-            last = p;
+            detail::quickSort(rightBegin, last, comp, threshold);
+            last = pivot;
         }
     }
     detail::insertionSort(first, last, comp);
 }
 
-}  // namespace detail
-
-// сортирует [first, last) по предикату comp(a, b) == (a < b)
-template <typename Iterator, typename Compare>
-void sort(Iterator first, Iterator last, Compare comp) {
-    detail::quickSort(first, last, comp, kInsertionSortThreshold);
 }
 
-template <typename Iterator, typename Compare>
-void insertionSort(Iterator first, Iterator last, Compare comp) {
+template <typename T, typename Compare>
+void insertionSort(T* first, T* last, Compare comp) {
     detail::insertionSort(first, last, comp);
 }
 
 // для подбора порога
-template <typename Iterator, typename Compare>
-void sortWithThreshold(Iterator first, Iterator last, Compare comp, std::ptrdiff_t threshold) {
+template <typename T, typename Compare>
+void sortWithThreshold(T* first, T* last, Compare comp, std::ptrdiff_t threshold) {
     detail::quickSort(first, last, comp, threshold);
 }
 
-}  // namespace algo
+}
 
-// сигнатура из задания; с T* шаблон специализированнее std::sort, поэтому вызов без algo:: однозначен
+// сортируем диапазон от first до last, исключая last
 template <typename T, typename Compare>
 void sort(T* first, T* last, Compare comp) {
-    algo::sort(first, last, comp);
+    algo::detail::quickSort(first, last, comp, algo::kInsertionSortThreshold);
 }
