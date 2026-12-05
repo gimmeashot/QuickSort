@@ -95,6 +95,26 @@ void benchmark(const std::string& type, std::vector<Point>& timings, std::vector
     }
 }
 
+// Compare insertion sort with QuickSort whose insertion cutoff is only two.
+// This experiment locates the crossover, rather than assuming the hybrid cutoff.
+template <class T>
+void benchmarkSmall(const std::string& type, std::vector<Point>& points) {
+    const auto less = [](const T& a, const T& b) { return a < b; };
+    for (const std::string order : {"random", "sorted", "reverse"}) {
+        for (int n : {2, 4, 8, 12, 16, 20, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512}) {
+            const auto inputs = makeInputs<T>(n, std::max(256, 65536 / n), order);
+            const double quick = measure(inputs, [&](auto& row) {
+                algo::sortWithThreshold(row.begin(), row.end(), less, 2);
+            });
+            const double insertion = measure(inputs, [&](auto& row) {
+                algo::insertionSort(row.begin(), row.end(), less);
+            });
+            points.push_back({type, order, "QuickSort", n, quick});
+            points.push_back({type, order, "InsertionSort", n, insertion});
+        }
+    }
+}
+
 std::ofstream output(const std::filesystem::path& path) {
     std::ofstream file(path);
     if (!file) throw std::runtime_error("Cannot open output: " + path.string());
@@ -112,17 +132,17 @@ void writeCsv(const std::filesystem::path& path, const std::vector<Point>& point
 }
 
 // Six panels: two element types times three input orders. SVG opens in any browser.
-void writeSvg(const std::filesystem::path& path, const std::vector<Point>& points, bool thresholds) {
+void writeSvg(const std::filesystem::path& path, const std::vector<Point>& points, bool thresholds, bool small = false) {
     auto file = output(path);
     file << "<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='1120' viewBox='0 0 1200 1120'>"
             "<rect width='1200' height='1120' fill='white'/>"
             "<g font-family='sans-serif' fill='#172033'>"
             "<text x='40' y='32' font-size='22'>";
-    file << (thresholds ? "QuickSort threshold sweep (n = 4096)" : "Sorting time versus array size") << "</text>";
+    file << (thresholds ? "QuickSort threshold sweep (n = 4096)" : (small ? "Small arrays: QuickSort cutoff 2 versus insertion sort" : "Sorting time versus array size")) << "</text>";
     file << "<text x='40' y='56' font-size='13'>Release; median of 5 trials; 2 warm-ups; milliseconds per array; linear axes</text>";
     const char* colors[] = {"#185abd", "#b24010", "#08785c"};
     const char* names[] = {"QuickSort", "InsertionSort", "std::sort"};
-    for (int a = 0; a < (thresholds ? 1 : 3); ++a)
+    for (int a = 0; a < (thresholds ? 1 : (small ? 2 : 3)); ++a)
         file << "<text x='" << 40 + a * 190 << "' y='80' fill='" << colors[a]
              << "' font-size='14'>" << names[a] << "</text>";
     int panel = 0;
@@ -149,7 +169,7 @@ void writeSvg(const std::filesystem::path& path, const std::vector<Point>& point
             file << "<text x='" << left << "' y='" << top - 2 << "' font-size='10'>ms</text>"
                  << "<text x='" << left + width / 2 << "' y='" << top + height + 40
                  << "' text-anchor='middle' font-size='12'>" << (thresholds ? "Threshold" : "Elements") << "</text>";
-            for (int a = 0; a < (thresholds ? 1 : 3); ++a) {
+            for (int a = 0; a < (thresholds ? 1 : (small ? 2 : 3)); ++a) {
                 file << "<polyline fill='none' stroke='" << colors[a] << "' stroke-width='2' points='";
                 for (const auto& p : points) if (p.type == type && p.order == order && p.algorithm == names[a])
                     file << left + width * p.x / xmax << ',' << top + height - height * p.ms / ymax << ' ';
@@ -172,9 +192,13 @@ int main(int argc, char** argv) {
         if (argc > 2) throw std::invalid_argument("Usage: QuickSort [output-directory]");
         const std::filesystem::path dir = argc == 2 ? argv[1] : "benchmark-results";
         std::filesystem::create_directories(dir);
-        std::vector<Point> timings, thresholds;
+        std::vector<Point> timings, thresholds, small;
         benchmark<int>("int", timings, thresholds);
         benchmark<std::string>("string", timings, thresholds);
+        benchmarkSmall<int>("int", small);
+        benchmarkSmall<std::string>("string", small);
+        writeCsv(dir / "small-arrays.csv", small, "size");
+        writeSvg(dir / "small-arrays.svg", small, false, true);
         writeCsv(dir / "timings.csv", timings, "size");
         writeCsv(dir / "thresholds.csv", thresholds, "threshold");
         writeSvg(dir / "timings.svg", timings, false);

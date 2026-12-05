@@ -1,7 +1,11 @@
-Measured 2026-11-27 on the local Windows x64 machine.
-Compiler: MSVC, C++17, /O2 /DNDEBUG.
-Two untimed warm-ups, five timed trials; median milliseconds per array.
-Copying inputs and comparing against std::sort occur outside timing.
-Distinct values; strings are zero-padded to eight characters.
-Run Release QuickSort.exe [output-directory] to regenerate CSV and SVG files.
-Results depend on the machine and current load.
+Measured 2026-12-05, Windows 10 x64 (10.0.19045).
+CPU: Intel Core i7-10870H @ 2.20 GHz.
+Compiler: MSVC v143, C++17, /O2 /DNDEBUG.
+Two untimed warm-ups, five timed trials, median milliseconds per array.
+Fresh input copies and comparison with std::sort are outside the timed interval.
+Numbers are distinct; strings are zero-padded to eight characters.
+Small arrays use batches of max(256, 65536/n) arrays.
+QuickSort in small-arrays.csv uses cutoff 2; the ordinary hybrid uses cutoff 32.
+Run Release QuickSort.exe [output-directory] to regenerate CSV and SVG.
+selection-sweep.csv preserves the initial run used to select cutoff 32.
+Results vary with compiler, hardware and current load.

@@ -2,7 +2,7 @@
 //  - опорный элемент — медиана первого, среднего и последнего элементов;
 //  - рекурсия только в меньшую часть, большая обрабатывается в цикле (глубина стека O(log n));
 //  - короткие интервалы досортировываются вставками;
-//  - элементы перемещаются через move-семантику (std::move / std::swap).
+//  - элементы перемещаются через move-семантику (std::move).
 //
 // Работает с любым итератором произвольного доступа (*, ++, --, it + n, it - it, ==, !=, <),
 // в том числе с T* и с Array<T>::Iterator из работы 2.
@@ -13,7 +13,7 @@
 namespace algo {
 
 // порог перехода на вставки, подобран экспериментально (см. main.cpp)
-constexpr std::ptrdiff_t kInsertionSortThreshold = 16;
+constexpr std::ptrdiff_t kInsertionSortThreshold = 32;
 
 namespace detail {
 
@@ -21,8 +21,9 @@ namespace detail {
 template <typename Iterator>
 void swapValues(Iterator a, Iterator b) {
     if (a != b) {
-        using std::swap;
-        swap(*a, *b);
+        auto temp = std::move(*a);
+        *a = std::move(*b);
+        *b = std::move(temp);
     }
 }
 
