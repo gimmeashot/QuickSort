@@ -1,10 +1,10 @@
-#pragma once
+﻿#pragma once
 #include <cstddef>
 #include <utility>
 
 namespace algo {
 
-// порог перехода на вставки, подобран экспериментально (см. main.cpp)
+// порог перехода на вставки, проверяемый в main.cpp
 constexpr std::ptrdiff_t kInsertionSortThreshold = 32;
 
 namespace detail {
@@ -98,6 +98,19 @@ void quickSort(T* first, T* last, Compare& comp, std::ptrdiff_t threshold) {
 template <typename T, typename Compare>
 void insertionSort(T* first, T* last, Compare comp) {
     detail::insertionSort(first, last, comp);
+}
+
+// быстрая сортировка без перехода на сортировку вставками
+template <typename T, typename Compare>
+void quickSort(T* first, T* last, Compare comp) {
+    if (first == last || last - first < 2) return;
+    if (last - first == 2) {
+        if (comp(first[1], first[0])) detail::swapValues(first, first + 1);
+        return;
+    }
+    T* pivot = detail::partition(first, last, comp);
+    algo::quickSort(first, pivot, comp);
+    algo::quickSort(pivot + 1, last, comp);
 }
 
 // для подбора порога

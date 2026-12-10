@@ -1,4 +1,4 @@
-#include "pch.h"
+﻿#include "pch.h"
 
 #include <algorithm>
 #include <functional>
@@ -311,4 +311,15 @@ TEST(SortTest, AnyThresholdGivesSameResult) {
         algo::sortWithThreshold(v.data(), v.data() + v.size(), kLess, t);
         EXPECT_EQ(expected, v) << "threshold = " << t;
     }
+}
+
+// проверяем quicksort без вставок на всех перестановках восьми чисел
+TEST(SortTest, PureQuickSortAllPermutations) {
+    std::vector<int> values = {0, 1, 2, 3, 4, 5, 6, 7};
+    do {
+        auto sorted = values;
+        algo::quickSort(sorted.data(), sorted.data() + sorted.size(), std::less<int>{});
+        EXPECT_TRUE(std::is_sorted(sorted.begin(), sorted.end()));
+        EXPECT_EQ(sorted, (std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7}));
+    } while (std::next_permutation(values.begin(), values.end()));
 }

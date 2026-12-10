@@ -1,8 +1,10 @@
-#include "Sort.h"
+﻿#include "Sort.h"
 
 #include <algorithm>
 #include <chrono>
 #include <functional>
+#include <filesystem>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <numeric>
@@ -47,6 +49,60 @@ double medianSortTimeMs(const std::vector<T>& input, int threshold) {
     return times[times.size() / 2];
 }
 
+// готовим копии до начала замера, чтобы измерять только сортировку
+template <typename T>
+double averageSortTimeNs(const std::vector<std::vector<T>>& inputs, bool useQuickSort) {
+    double totalNanoseconds = 0;
+    constexpr int repetitions = 10;
+    for (int repetition = 0; repetition < repetitions; ++repetition) {
+        auto arrays = inputs;
+        auto start = std::chrono::steady_clock::now();
+        for (auto& values : arrays) {
+            if (useQuickSort) {
+                algo::quickSort(values.data(), values.data() + values.size(), std::less<T>{});
+            } else {
+                algo::insertionSort(values.data(), values.data() + values.size(), std::less<T>{});
+            }
+        }
+        auto finish = std::chrono::steady_clock::now();
+        // проверка после замера также сохраняет наблюдаемый результат вычислений
+        for (const auto& values : arrays) {
+            if (!std::is_sorted(values.begin(), values.end())) {
+                throw std::runtime_error("Incorrect sorting result");
+            }
+        }
+        totalNanoseconds += std::chrono::duration<double, std::nano>(finish - start).count();
+    }
+    return totalNanoseconds / (repetitions * inputs.size());
+}
+
+void compareSmallArrays() {
+    std::filesystem::create_directories("benchmark-results");
+    std::ofstream output("benchmark-results/small-arrays.csv");
+    if (!output) throw std::runtime_error("Cannot create small-arrays.csv");
+    output << "size,int_insertion_ns,int_quick_ns,string_insertion_ns,string_quick_ns\n";
+    output << std::fixed << std::setprecision(3);
+    std::mt19937 generator(2026);
+    for (int length = 1; length <= 100; ++length) {
+        // обе сортировки получают одинаковые 1000 случайных массивов каждой длины
+        std::vector<std::vector<int>> numbers(1000, std::vector<int>(length));
+        std::vector<std::vector<std::string>> strings(1000);
+        for (int sample = 0; sample < 1000; ++sample) {
+            std::iota(numbers[sample].begin(), numbers[sample].end(), 10000);
+            std::shuffle(numbers[sample].begin(), numbers[sample].end(), generator);
+            for (int value : numbers[sample]) strings[sample].push_back(std::to_string(value));
+        }
+        output << length << ','
+               << averageSortTimeNs(numbers, false) << ','
+               << averageSortTimeNs(numbers, true) << ','
+               << averageSortTimeNs(strings, false) << ','
+               << averageSortTimeNs(strings, true) << '\n';
+    }
+    if (!output) throw std::runtime_error("Cannot write small-arrays.csv");
+    std::cout << "Small arrays saved to benchmark-results/small-arrays.csv\n";
+    std::cout << "Run: python plot_small_arrays.py\n";
+}
+
 int main() {
     // 40 элементов превышают порог 32, поэтому сортировка начнётся с разбиения
     std::vector<int> example;
@@ -63,6 +119,7 @@ int main() {
 #ifndef NDEBUG
     std::cout << "Use Release x64 for timings.\n";
 #else
+    compareSmallArrays();
     std::vector<int> numbers(4096);
     std::iota(numbers.begin(), numbers.end(), 10000);
 
