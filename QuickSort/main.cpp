@@ -135,12 +135,21 @@ int main() {
 
     std::cout << "\nThreshold    int (ms)    string (ms)\n";
     std::cout << std::fixed << std::setprecision(3);
+    // сохраняем результаты подбора порога для Excel
+    std::ofstream thresholdResults("benchmark-results/thresholds.csv");
+    if (!thresholdResults) throw std::runtime_error("Cannot create thresholds.csv");
+    thresholdResults << "threshold,int_ms,string_ms\n";
+    thresholdResults << std::fixed << std::setprecision(6);
     for (int threshold : {2, 4, 8, 16, 24, 32, 48, 64, 96, 128}) {
+        double numberTime = medianSortTimeMs(numbers, threshold);
+        double stringTime = medianSortTimeMs(strings, threshold);
+        thresholdResults << threshold << ',' << numberTime << ',' << stringTime << '\n';
         const char marker = threshold == algo::kInsertionSortThreshold ? '*' : ' ';
         std::cout << std::setw(8) << threshold << marker
-                  << std::setw(12) << medianSortTimeMs(numbers, threshold)
-                  << std::setw(15) << medianSortTimeMs(strings, threshold) << '\n';
+                  << std::setw(12) << numberTime
+                  << std::setw(15) << stringTime << '\n';
     }
+    if (!thresholdResults) throw std::runtime_error("Cannot write thresholds.csv");
     std::cout << "* = threshold used by sort\n";
 #endif
 }
